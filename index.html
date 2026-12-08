@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiddre Flash Web · iOS &amp; Samsung 设备识别</title>
+<style>
+  :root{
+    --bg:#0f0c1b; --surface:#171227; --surface2:#1f1836; --surface3:#251d40;
+    --border:#2d2450; --text:#edeaf7; --muted:#9a91b8;
+    --accent:#8b5cf6; --accent-soft:#a78bfa; --info:#22d3ee; --ok:#34d399; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text); min-height:100vh;
+    font-family:"Microsoft YaHei UI","PingFang SC","Segoe UI",Roboto,system-ui,sans-serif;
+    font-size:14px; line-height:1.6;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px;}
+
+  header{
+    position:sticky; top:0; z-index:10;
+    background:var(--surface); border-bottom:1px solid var(--border);
+  }
+  .head{display:flex;align-items:center;gap:14px;height:86px;}
+  .logo{width:46px;height:46px;flex:0 0 46px;}
+  .brand h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.2px;}
+  .brand p{margin:2px 0 0;font-size:11px;color:var(--muted);}
+  .head .spacer{flex:1;}
+  .state{
+    display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+    background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:6px 12px;white-space:nowrap;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,.7);}
+  .dot.off{background:#f87171;}
+
+  .notice{
+    margin:18px 0 0;padding:12px 14px;border-radius:12px;font-size:12.5px;
+    background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);color:#e7d6a8;
+  }
+  .notice b{color:var(--warn);}
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:16px;margin:16px 0 0;}
+  .col-title{font-size:12px;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between;}
+  .btns{display:flex;gap:8px;margin-bottom:12px;}
+  button{
+    font-family:inherit;font-size:12.5px;color:var(--text);cursor:pointer;
+    background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:8px 14px;transition:.15s;white-space:nowrap;
+  }
+  button:hover{border-color:var(--accent);background:#241b40;}
+  button.primary{background:linear-gradient(135deg,#7c3aed,#a78bfa);border-color:transparent;font-weight:600;}
+  button.primary:hover{filter:brightness(1.08);}
+  button:disabled{opacity:.45;cursor:not-allowed;filter:none;}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:12px;display:flex;gap:12px;align-items:center;cursor:pointer;
+    margin-bottom:10px;transition:.15s;
+  }
+  .card:hover{background:var(--surface2);}
+  .card.sel{border-color:var(--accent);background:var(--surface2);}
+  .badge{
+    width:44px;height:44px;flex:0 0 44px;border-radius:10px;background:var(--surface3);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .card .meta{flex:1;min-width:0;}
+  .card .meta span{display:block;}
+  .nm{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sn{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      font-family:Consolas,ui-monospace,monospace;}
+  .pill{
+    font-size:11px;padding:3px 9px;border-radius:8px;white-space:nowrap;
+    background:var(--surface3);color:var(--muted);
+  }
+  .pill.normal{background:rgba(34,211,238,.16);color:var(--info);}
+  .pill.dfu,.pill.recovery,.pill.download{background:rgba(52,211,153,.16);color:var(--ok);}
+
+  .empty{
+    border:1px dashed var(--border);border-radius:14px;padding:34px 18px;text-align:center;
+    color:var(--muted);font-size:12.5px;
+  }
+  .empty strong{display:block;color:var(--text);font-size:14px;margin-bottom:6px;}
+
+  .panel{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;
+    min-height:420px;
+  }
+  .panel h2{margin:0;font-size:22px;font-weight:600;}
+  .panel .desc{color:var(--muted);font-size:12px;margin:4px 0 18px;}
+
+  .sec{font-size:12px;color:var(--muted);margin:18px 0 4px;}
+  .hr{height:1px;background:var(--border);margin:8px 0 10px;}
+  .row{display:grid;grid-template-columns:104px 1fr;gap:12px;font-size:12.5px;padding:3px 0;}
+  .row b{color:var(--muted);font-weight:400;}
+  .row span{word-break:break-all;}
+  .mono{font-family:Consolas,ui-monospace,monospace;}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;}
+
+  .tools{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;}
+  .box h3{margin:0 0 4px;font-size:14px;font-weight:600;}
+  .box p.sub{margin:0 0 12px;font-size:11.5px;color:var(--muted);}
+  textarea{
+    width:100%;min-height:96px;resize:vertical;background:var(--bg);color:var(--text);
+    border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12px;
+    font-family:Consolas,ui-monospace,monospace;line-height:1.5;
+  }
+  textarea:focus{outline:none;border-color:var(--accent);}
+  .out{margin-top:10px;font-size:12px;color:var(--muted);min-height:18px;}
+  .out b{color:var(--text);}
+
+  ol.steps{margin:0;padding-left:18px;font-size:12.5px;color:#cfc8e6;}
+  ol.steps li{margin:6px 0;}
+  .kbd{
+    display:inline-block;background:var(--surface3);border:1px solid var(--border);
+    border-radius:5px;padding:0 5px;font-size:11.5px;color:var(--text);
+  }
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+  .tabs button{padding:5px 11px;font-size:12px;}
+  .tabs button.act{border-color:var(--accent);color:var(--accent-soft);}
+
+  footer{
+    margin-top:22px;border-top:1px solid var(--border);background:var(--surface);
+    font-size:11.5px;color:var(--muted);
+  }
+  footer .wrap{display:flex;justify-content:space-between;padding:12px 20px;}
+  @media(max-width:860px){
+    .grid{grid-template-columns:1fr;}
+    .tools{grid-template-columns:1fr;}
+    .head{height:auto;padding:12px 0;flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap head">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#a78bfa"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="64" height="64" rx="14" fill="url(#g1)"/>
+      <circle cx="32" cy="28" r="12.8" fill="none" stroke="#fff" stroke-width="5.6"/>
+      <path d="M40.5 36.5 L48.5 44.2 L39.5 42.4" fill="none" stroke="#fff"
+            stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="brand">
+      <h1>Quiddre Flash Web</h1>
+      <p>iOS &amp; Samsung 设备识别 · 浏览器版</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="state"><i class="dot" id="dot"></i><span id="stateText">正在检测 WebUSB</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="notice">
+    <b>先说清楚能力边界</b>：浏览器只能通过 WebUSB 访问设备，而 Windows 上 WebUSB 只认 <b>WinUSB</b> 驱动的设备。
+    原厂驱动（Apple Mobile Device、三星 MTP/Odin 驱动）在占用设备时，浏览器拿不到句柄。所以这个页面能做的，是把识别逻辑、
+    模式判定、按键流程和 VID/PID 库放到任何一台电脑上即开即用；想真正读到设备，得先把驱动换成 WinUSB（Zadig，可回滚）。
+    不能做的事和桌面版一样：不碰激活锁、不改 IMEI、不写入未签名固件。
+  </div>
+
+  <div class="grid">
+    <section>
+      <p class="col-title"><span>已连接设备</span><span id="count">0</span></p>
+      <div class="btns">
+        <button class="primary" id="btnConnect">连接设备</button>
+        <button id="btnRescan">重新扫描</button>
+        <button id="btnClear">清除</button>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <section class="panel" id="panel"></section>
+  </div>
+
+  <div class="tools">
+    <div class="box">
+      <h3>手动解析</h3>
+      <p class="sub">把设备管理器里的「设备实例路径」或 lsusb 输出粘进来，一样能判定。</p>
+      <textarea id="rawInput" placeholder="USB\VID_05AC&PID_1227\CPID:8015&#10;Bus 001 Device 004: ID 04e8:685d Samsung Electronics Co., Ltd"></textarea>
+      <div class="out" id="rawOut"></div>
+    </div>
+
+    <div class="box">
+      <h3>进入低层模式</h3>
+      <p class="sub">识别靠的是模式，刷机入口也在这里。</p>
+      <div class="tabs" id="guideTabs">
+        <button class="act" data-g="dfu">iPhone DFU</button>
+        <button data-g="recovery">iPhone 恢复</button>
+        <button data-g="download">三星 Download</button>
+      </div>
+      <div id="guideBody"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Quiddre Flash Web 1.0.0 · 纯静态页面，无后端、无上报</span>
+    <span id="footRight">WebUSB</span>
+  </div>
+</footer>
+
+<script>
+/* ============ 常量：与桌面版 device.cpp 同一张表 ============ */
+const VID = { APPLE: 0x05ac, SAMSUNG: 0x04e8 };
+const APPLE_PIDS = { 0x1227:'dfu', 0x1222:'dfu', 0x1280:'recovery', 0x1281:'recovery',
+  0x1282:'recovery', 0x1283:'recovery', 0x12a0:'normal', 0x12a1:'normal', 0x12a2:'normal',
+  0x12a3:'normal', 0x12a8:'normal', 0x12ab:'normal', 0x12ac:'normal', 0x1338:'normal' };
+const SAMSUNG_PIDS = { 0x685d:'download', 0x685b:'download', 0x685c:'download',
+  0x6860:'normal', 0x6861:'normal', 0x6862:'normal', 0x6865:'normal', 0x6866:'normal',
+  0x681c:'normal', 0x681d:'normal' };
+
+const MODE_LABEL = { normal:'正常模式', dfu:'DFU 模式', recovery:'恢复模式',
+  download:'Download 模式', unknown:'未知模式' };
+const MODE_CAPS = {
+  normal:['读取设备信息','查看型号与序列号'],
+  dfu:['低层接口可达','可进入固件恢复流程（需签名固件）'],
+  recovery:['可读取恢复模式信息','可退出或进入刷写流程'],
+  download:['低层接口可达','可进入 Odin 协议刷写流程'],
+  unknown:['仅可读取 USB 描述符']
+};
+const MODE_NOTE = {
+  dfu:'设备屏幕全黑是正常的，此时它只暴露一个低层接口。',
+  recovery:'设备停在恢复模式界面，退出可按音量键与电源键组合。',
+  download:'三星处于 Download（Odin）模式，屏幕显示警告页。',
+  normal:'正常模式下只有 MTP/PTP 接口，刷机前必须先进低层模式。',
+  unknown:'描述符里没有可判定的关键字，可能被系统驱动接管了。'
+};
+
+const GUIDE = {
+  dfu:{ title:'iPhone 8 及更新（含 SE2 / SE3）', steps:[
+    '用数据线连上电脑，保持页面打开',
+    '快速按一下 <span class="kbd">音量 +</span>，松开',
+    '快速按一下 <span class="kbd">音量 -</span>，松开',
+    '长按 <span class="kbd">电源键</span> 约 5 秒，屏幕变黑后继续按住',
+    '黑屏后同时按住 <span class="kbd">电源 + 音量 -</span>，保持 5 秒',
+    '松开电源键，但 <span class="kbd">音量 -</span> 继续按住约 10 秒'
+  ], tip:'成功标志：屏幕保持全黑，电脑上出现 VID 05AC / PID 1227。若出现苹果标志，说明进的是恢复模式，重来一次。'},
+
+  recovery:{ title:'iPhone 进入恢复模式', steps:[
+    '连上电脑，保持页面打开',
+    '按一下 <span class="kbd">音量 +</span>，再按一下 <span class="kbd">音量 -</span>',
+    '长按 <span class="kbd">电源键</span>，直到出现苹果标志也不要松手',
+    '继续按住，直到屏幕出现数据线图标'
+  ], tip:'带 Home 键的老机型：同时按住 <span class="kbd">电源 + Home</span> 约 10 秒。iPhone 7/7P 用 <span class="kbd">电源 + 音量 -</span>。'},
+
+  download:{ title:'三星进入 Download（Odin）模式', steps:[
+    '先把手机完全关机',
+    '同时按住 <span class="kbd">音量 +</span> 和 <span class="kbd">音量 -</span> 不放',
+    '保持按住，把数据线插进电脑',
+    '出现蓝色警告页后，按一下 <span class="kbd">音量 +</span> 确认'
+  ], tip:'成功标志：屏幕显示 Downloading…，电脑识别为 VID 04E8 / PID 685D。老机型用 <span class="kbd">音量 - + Home + 电源</span>。'}
+};
+
+/* ============ 状态 ============ */
+const state = { devices:[], selected:null, supported: !!(navigator.usb), guide:'dfu' };
+
+/* ============ 判定 ============ */
+function modeOf(vid, pid, text){
+  const key = (text || '').toLowerCase();
+  if (vid === VID.APPLE){
+    if (APPLE_PIDS[pid]) return APPLE_PIDS[pid];
+    if (key.includes('dfu')) return 'dfu';
+    if (key.includes('recovery')) return 'recovery';
+    if (/iphone|ipad|ipod/.test(key)) return 'normal';
+  }
+  if (vid === VID.SAMSUNG){
+    if (SAMSUNG_PIDS[pid]) return SAMSUNG_PIDS[pid];
+    if (key.includes('download') || key.includes('odin')) return 'download';
+    if (key.includes('recovery')) return 'recovery';
+    if (/mtp|modem|composite/.test(key)) return 'normal';
+  }
+  return 'unknown';
+}
+function platformOf(vid){
+  if (vid === VID.APPLE) return 'Apple';
+  if (vid === VID.SAMSUNG) return 'Samsung';
+  return '其他';
+}
+function hex(n, len){ return n.toString(16).toUpperCase().padStart(len, '0'); }
+function nameOf(vid, pid, productName){
+  const p = platformOf(vid);
+  if (p === 'Apple'){
+    const m = modeOf(vid, pid, productName || '');
+    if (m === 'dfu') return 'Apple 设备（DFU）';
+    if (m === 'recovery') return 'Apple 设备（恢复）';
+    return productName || 'iPhone / iPad';
+  }
+  if (p === 'Samsung'){
+    const m = modeOf(vid, pid, productName || '');
+    if (m === 'download') return 'Samsung 设备（Download）';
+    return productName || 'Samsung 设备';
+  }
+  return productName || '未知 USB 设备';
+}
+
+/* ============ 渲染 ============ */
+const $ = (id) => document.getElementById(id);
+
+function renderState(){
+  const d = $('dot'), t = $('stateText');
+  if (!state.supported){ d.className = 'dot off'; t.textContent = '当前浏览器不支持 WebUSB'; return; }
+  d.className = 'dot on';
+  t.textContent = 'WebUSB 就绪 · 已识别 ' + state.devices.length + ' 台';
+  $('footRight').textContent = 'WebUSB API';
+  $('count').textContent = state.devices.length;
+}
+
+function badgeSvg(platform){
+  const tint = platform === 'Samsung' ? '#22d3ee' : '#a78bfa';
+  const extra = platform === 'Apple'
+    ? '<rect x="18" y="4.4" width="8" height="3.4" rx="1.7" fill="' + tint + '"/>'
+    : '<circle cx="22" cy="9.8" r="1.5" fill="' + tint + '"/>';
+  return '<svg viewBox="0 0 44 44" width="26" height="26">' +
+    '<rect x="12.5" y="5.5" width="19" height="33" rx="5.5" fill="none" stroke="' + tint + '" stroke-width="1.6"/>' +
+    extra + '</svg>';
+}
+
+function renderList(){
+  const box = $('list');
+  if (!state.devices.length){
+    box.innerHTML = '<div class="empty"><strong>未检测到设备</strong>点「连接设备」授权后，把 iPhone 或 Galaxy 插进来。<br>DFU / 恢复 / Download 模式同样可识别。</div>';
+    return;
+  }
+  box.innerHTML = state.devices.map((d, i) => {
+    const sel = state.selected === d.key ? ' sel' : '';
+    return '<div class="card' + sel + '" data-i="' + i + '">' +
+      '<div class="badge">' + badgeSvg(d.platform) + '</div>' +
+      '<div class="meta"><span class="nm">' + esc(d.name) + '</span>' +
+      '<span class="sn">' + esc(d.serial || '无序列号') + '</span></div>' +
+      '<span class="pill ' + d.mode + '">' + MODE_LABEL[d.mode] + '</span></div>';
+  }).join('');
+  box.querySelectorAll('.card').forEach(el => {
+    el.onclick = () => { state.selected = state.devices[+el.dataset.i].key; renderList(); renderPanel(); };
+  });
+}
+
+function renderPanel(){
+  const p = $('panel');
+  const d = state.devices.find(x => x.key === state.selected);
+  if (!d){
+    p.innerHTML = '<div style="text-align:center;padding:90px 10px;color:var(--muted)">' +
+      '<div style="font-size:15px;color:var(--text);margin-bottom:8px">未检测到设备</div>' +
+      '连接 iPhone 或 Galaxy 设备后会自动出现。<br>DFU / 恢复模式 / Download 模式同样可以识别。</div>';
+    return;
+  }
+  const caps = (MODE_CAPS[d.mode] || []).map(c => '<div class="row"><b>能力</b><span>' + c + '</span></div>').join('');
+  p.innerHTML =
+    '<h2>' + esc(d.name) + '</h2>' +
+    '<p class="desc">' + esc(d.product || 'USB 设备描述为空') + '</p>' +
+
+    '<div class="sec">基本信息</div><div class="hr"></div>' +
+    row('平台', d.platform) +
+    row('设备名称', d.name) +
+    row('当前模式', MODE_LABEL[d.mode]) +
+    row('序列号', d.serial || '—', true) +
+
+    '<div class="sec">连接信息</div><div class="hr"></div>' +
+    row('VID / PID', hex(d.vid, 4) + ' / ' + hex(d.pid, 4), true) +
+    row('厂商', d.manufacturer || '—') +
+    row('协议', d.mode === 'normal' ? 'MTP / PTP' : 'USB 低层', true) +
+
+    '<div class="sec">当前可执行操作</div><div class="hr"></div>' +
+    caps +
+    '<p class="hint">' + esc(MODE_NOTE[d.mode] || '') + '</p>';
+}
+
+function row(label, value, mono){
+  return '<div class="row"><b>' + label + '</b><span class="' + (mono ? 'mono' : '') + '">' +
+    esc(value) + '</span></div>';
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+/* ============ WebUSB ============ */
+function buildFilters(){
+  const f = [];
+  Object.keys(APPLE_PIDS).forEach(pid => f.push({ vendorId: VID.APPLE, productId: +pid }));
+  Object.keys(SAMSUNG_PIDS).forEach(pid => f.push({ vendorId: VID.SAMSUNG, productId: +pid }));
+  // 兜底：整台厂商的任意产品，模式未知的设备也能被看到
+  f.push({ vendorId: VID.APPLE });
+  f.push({ vendorId: VID.SAMSUNG });
+  return f;
+}
+
+function toDevice(d){
+  const vid = d.vendorId, pid = d.productId;
+  return {
+    key: vid + ':' + pid + ':' + (d.serialNumber || ''),
+    vid, pid,
+    platform: platformOf(vid),
+    mode: modeOf(vid, pid, (d.productName || '') + ' ' + (d.manufacturerName || '')),
+    name: nameOf(vid, pid, d.productName),
+    product: d.productName || '',
+    manufacturer: d.manufacturerName || '',
+    serial: d.serialNumber || ''
+  };
+}
+
+async function refresh(force){
+  if (!state.supported) return;
+  try{
+    const list = await navigator.usb.getDevices();
+    state.devices = list.filter(d => d.vendorId === VID.APPLE || d.vendorId === VID.SAMSUNG)
+                        .map(toDevice);
+    const keep = state.devices.some(d => d.key === state.selected);
+    if (!keep) state.selected = state.devices.length ? state.devices[0].key : null;
+    renderState(); renderList(); renderPanel();
+  }catch(e){
+    console.warn(e);
+  }
+}
+</script>
+
+<script>
+/* ============ 交互 ============ */
+$('btnConnect').onclick = async () => {
+  if (!state.supported){ alert('这个浏览器不支持 WebUSB，请用 Chrome 或 Edge 桌面版。'); return; }
+  try{
+    const dev = await navigator.usb.requestDevice({ filters: buildFilters() });
+    if (dev.vendorId !== VID.APPLE && dev.vendorId !== VID.SAMSUNG){
+      alert('这台设备（' + hex(dev.vendorId, 4) + ':' + hex(dev.productId, 4) +
+            '）不在 Apple / Samsung 范围内。');
+      return;
+    }
+    await refresh(true);
+    state.selected = dev.vendorId + ':' + dev.productId + ':' + (dev.serialNumber || '');
+    renderList(); renderPanel();
+  }catch(e){
+    if (e.name === 'NotFoundError') return;             // 用户取消
+    if (e.name === 'SecurityError'){
+      alert('系统驱动占用了这台设备，WebUSB 拿不到句柄。\n\n' +
+            'Windows 上需要把它换成 WinUSB 驱动（Zadig → Options → List All Devices → ' +
+            '替换驱动），替换后 iTunes / Odin 将无法再识别设备，可在设备管理器里回滚。');
+      return;
+    }
+    alert('打开设备失败：' + e.name + ' / ' + e.message);
+  }
+};
+
+$('btnRescan').onclick = () => refresh(true);
+$('btnClear').onclick = () => {
+  state.devices = []; state.selected = null;
+  renderState(); renderList(); renderPanel();
+};
+
+if (state.supported){
+  navigator.usb.addEventListener('connect', () => refresh(true));
+  navigator.usb.addEventListener('disconnect', () => refresh(true));
+}
+
+/* ============ 手动解析 ============ */
+$('rawInput').addEventListener('input', () => {
+  const txt = $('rawInput').value;
+  const out = [];
+  const re1 = /VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})/g;
+  let m;
+  while ((m = re1.exec(txt))) out.push({ vid: parseInt(m[1], 16), pid: parseInt(m[2], 16) });
+  const re2 = /\b([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})\b/g;
+  while ((m = re2.exec(txt))) out.push({ vid: parseInt(m[1], 16), pid: parseInt(m[2], 16) });
+
+  const seen = new Set(), lines = [];
+  out.forEach(o => {
+    const k = o.vid + ':' + o.pid;
+    if (seen.has(k)) return;
+    seen.add(k);
+    const p = platformOf(o.vid);
+    if (p === '其他') return;
+    const mode = modeOf(o.vid, o.pid, txt);
+    lines.push('<b>' + hex(o.vid, 4) + ' / ' + hex(o.pid, 4) + '</b> · ' + p + ' · ' +
+               MODE_LABEL[mode]);
+  });
+  $('rawOut').innerHTML = txt.trim()
+    ? (lines.length ? lines.join('<br>') : '没解析到 Apple / Samsung 的 VID。')
+    : '';
+});
+
+/* ============ 指南切换 ============ */
+document.querySelectorAll('#guideTabs button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#guideTabs button').forEach(x => x.classList.remove('act'));
+    b.classList.add('act');
+    state.guide = b.dataset.g;
+    renderGuide();
+  };
+});
+function renderGuide(){
+  const g = GUIDE[state.guide];
+  $('guideBody').innerHTML =
+    '<div style="font-size:12.5px;color:var(--text);margin:2px 0 8px">' + g.title + '</div>' +
+    '<ol class="steps">' + g.steps.map(s => '<li>' + s + '</li>').join('') + '</ol>' +
+    '<p class="hint">' + g.tip + '</p>';
+}
+
+/* ============ 启动 ============ */
+renderState(); renderList(); renderPanel(); renderGuide();
+if (state.supported) refresh(true);
+</script>
+</body>
+</html>
