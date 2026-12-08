@@ -28,9 +28,10 @@ jobs:
           mkdir -p _site
           cp index.html _site/
 
+      # Pages 必须先由仓库管理员在 Settings → Pages 里把 Source 设为
+      # "GitHub Actions"。GITHUB_TOKEN 没有创建 Pages 站点的权限，
+      # 所以这里不加 enablement，否则每次都会在配置这一步失败。
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
